@@ -279,15 +279,25 @@ function resolveCardChrome(record: GraphNodeRecord, replay: boolean) {
  * - Crisp overview mode below 34% zoom and binary-search Chinese truncation at all zoom levels.
  */
 export class ManyAgentCardNode extends Rect {
-  private spinAnim: GAnimationHandle | null = null;
-  private spinAnimKey = '';
-  private breatheAnim: GAnimationHandle | null = null;
-  private breatheAnimKey = '';
-  private feedbackRingAnim: GAnimationHandle | null = null;
-  private feedbackWashAnim: GAnimationHandle | null = null;
-  private feedbackCleanupTimer: ReturnType<typeof setTimeout> | null = null;
-  private lastFeedbackToken = 0;
-  private isDestroyed = false;
+  // 不使用类字段初始化器：tsconfig 启用了 useDefineForClassFields，G6 在 super() 内会提前调用 render()，
+  // 若带初始化器会在 super() 返回后清空已保存的动画句柄与反馈令牌。
+  private spinAnim?: GAnimationHandle | null;
+  private spinAnimKey?: string;
+  private breatheAnim?: GAnimationHandle | null;
+  private breatheAnimKey?: string;
+  private feedbackRingAnim?: GAnimationHandle | null;
+  private feedbackWashAnim?: GAnimationHandle | null;
+  private feedbackCleanupTimer?: ReturnType<typeof setTimeout> | null;
+  private lastFeedbackToken?: number;
+  private isDestroyed?: boolean;
+
+  // G6 构造节点时先于 appendChild 调用 render()，此时尚未挂入 Canvas 时间轴；
+  // onCreate 在挂载后触发，补一次 render() 启动初始旋转、呼吸与新卡反馈动画。
+  public onCreate(): void {
+    if (!this.isDestroyed) {
+      this.render(this.parsedAttributes, this);
+    }
+  }
 
   private stopSpinAnimation(): void {
     if (this.spinAnim && typeof this.spinAnim.cancel === 'function') {
@@ -314,7 +324,7 @@ export class ManyAgentCardNode extends Rect {
   }
 
   private stopFeedbackAnimations(container?: any): void {
-    if (this.feedbackCleanupTimer !== null) {
+    if (this.feedbackCleanupTimer != null) {
       clearTimeout(this.feedbackCleanupTimer);
       this.feedbackCleanupTimer = null;
     }
@@ -1127,8 +1137,9 @@ export class ManyAgentCardNode extends Rect {
     rh: number,
     rad: number
   ): void {
+    const prevToken = this.lastFeedbackToken ?? 0;
     if (suppressed) {
-      if (feedback && feedback.token > this.lastFeedbackToken) {
+      if (feedback && feedback.token > prevToken) {
         // 减少动态效果或隐藏期间消费掉令牌，恢复动效时不再补播过往事件。
         this.lastFeedbackToken = feedback.token;
       }
@@ -1145,11 +1156,10 @@ export class ManyAgentCardNode extends Rect {
     }
 
     // 同一令牌只触发一次，缩放、悬停、选中或重复补丁刷新时绝不重播。
-    if (feedback.token <= this.lastFeedbackToken) {
+    if (feedback.token <= prevToken) {
       return;
     }
 
-    this.lastFeedbackToken = feedback.token;
     this.stopFeedbackAnimations();
 
     const style = resolveNodeFeedbackStyle(feedback.kind);
@@ -1215,8 +1225,16 @@ export class ManyAgentCardNode extends Rect {
           fill: 'forwards',
         });
       }
-      // 某些无头环境不会触发 onfinish，兜底定时器确保一次性反馈结束后立即清理图形。
-      this.feedbackCleanupTimer = setTimeout(cleanup, style.duration + 60);
+      if (this.feedbackRingAnim || this.feedbackWashAnim) {
+        // 仅在元素已挂载时间轴并成功启动动画后消费令牌，确保 onCreate 时能播到新卡入场。
+        this.lastFeedbackToken = feedback.token;
+        // 某些无头环境不会触发 onfinish，兜底定时器确保一次性反馈结束后立即清理图形。
+        this.feedbackCleanupTimer = setTimeout(cleanup, style.duration + 60);
+      } else {
+        // 尚未挂载到时间轴（构造期 super() 阶段），先隐藏以免残留静态高亮，等 onCreate 正式播放。
+        this.upsert('feedback-ring', 'rect', false, container);
+        this.upsert('feedback-wash', 'rect', false, container);
+      }
     } catch {
       cleanup();
     }

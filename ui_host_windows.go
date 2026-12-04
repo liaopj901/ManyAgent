@@ -361,7 +361,7 @@ func (h *uiHost) graphInput() graphProjectionInput {
 	h.animating = h.computeAnimating()
 	return graphProjectionInput{
 		SourceID: h.wb.src.ID, Scene: h.wb.scene, Replay: h.wb.replay,
-		Animating: h.animating, Selected: h.wb.selected, Edge: h.wb.edge,
+		Animating: h.animating, BaselineReady: h.wb.loaded, Selected: h.wb.selected, Edge: h.wb.edge,
 	}
 }
 

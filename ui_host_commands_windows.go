@@ -39,6 +39,7 @@ func (h *uiHost) acceptScan(r scanRequest, list []Source, jobs []Job, warnings [
 		h.status = err.Error()
 	default:
 		// 先重算场景再发摘要：state 与紧随其后的 graph 补丁描述同一时刻。
+		h.wb.loaded = true
 		h.wb.acceptLive(jobs, warnings)
 		h.status = h.statusLine()
 	}

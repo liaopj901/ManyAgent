@@ -75,17 +75,19 @@ export function computeEdgeFlowPlan(params: {
   replay: boolean;
   spec: ReturnType<typeof resolveMotionSpec>;
 }): EdgeFlowPlan {
-  if (!params.active || !params.animating || params.span < 16) {
+  if (!params.active || !params.animating || params.span < 10) {
     return { active: false, dashCycle: 0, duration: 0, layers: [] };
   }
 
   const stride = 112;
   const tailLen = Math.min(stride * 0.44, params.span * 0.72, 42);
-  if (tailLen < 6) {
+  if (tailLen < 4) {
     return { active: false, dashCycle: 0, duration: 0, layers: [] };
   }
 
-  const dashCycle = Math.max(tailLen + 24, stride);
+  // 短竖向同列边（约 26px）使用更紧凑的循环步距，保证短连线上也能及时看到光点流动。
+  const dashCycle =
+    params.span < 48 ? Math.max(tailLen + 14, params.span + tailLen) : Math.max(tailLen + 24, stride);
   const speed = Math.max(16, params.spec.flowSpeed || 84);
   const duration = Math.max(250, Math.round((dashCycle / speed) * 1000));
   const flowDim = params.dimmed ? 0.45 : 1.0;
@@ -210,22 +212,33 @@ export function computeEdgeFlowPlan(params: {
  *    or under prefers-reduced-motion, and cancel all animations immediately on pause/end/destroy.
  */
 export class ManyAgentRoutedEdge extends BaseEdge {
-  private flowAnims: GAnimationHandle[] = [];
-  private flowAnimKey = '';
+  // 不使用类字段初始化器：tsconfig 启用了 useDefineForClassFields，G6 在 super() 内会提前调用 render()，
+  // 若带初始化器不仅会在构造期为 undefined，还会在 super() 返回后覆盖 render() 写入的句柄。
+  private flowAnims?: GAnimationHandle[];
+  private flowAnimKey?: string;
 
   private stopFlowAnimations(): void {
-    for (let i = 0; i < this.flowAnims.length; i++) {
-      const anim = this.flowAnims[i];
-      if (anim && typeof anim.cancel === 'function') {
-        try {
-          anim.cancel();
-        } catch {
-          // Ignore already-cancelled animations during teardown.
+    const anims = this.flowAnims;
+    if (anims) {
+      for (let i = 0; i < anims.length; i++) {
+        const anim = anims[i];
+        if (anim && typeof anim.cancel === 'function') {
+          try {
+            anim.cancel();
+          } catch {
+            // Ignore already-cancelled animations during teardown.
+          }
         }
       }
     }
     this.flowAnims = [];
     this.flowAnimKey = '';
+  }
+
+  // G6 构造元素时先于 appendChild 调用 render()，此时尚未挂入 Canvas 时间轴；
+  // onCreate 在挂载后触发，补一次 render() 启动初始流光动画。
+  public onCreate(): void {
+    this.render(this.parsedAttributes, this);
   }
 
   private hideFlowShapes(container: any): void {
@@ -447,7 +460,7 @@ export class ManyAgentRoutedEdge extends BaseEdge {
       const flowPath = buildTruncatedStrokePath(route.fullPath, route, Math.max(0, arrowCore + 1.4));
       const scaleTier = scale < OVERVIEW_MODE_SCALE ? 'ov' : scale >= 0.4 ? 'hi' : 'mid';
       const animKey = `${route.totalLen.toFixed(1)}|${flowPlan.dashCycle.toFixed(1)}|${flowPlan.duration}|${spec.subdued ? 1 : 0}|${isReplay ? 1 : 0}|${scaleTier}`;
-      const needsRestart = this.flowAnims.length === 0 || this.flowAnimKey !== animKey;
+      const needsRestart = !this.flowAnims || this.flowAnims.length === 0 || this.flowAnimKey !== animKey;
 
       const activeLayerNames = new Set(flowPlan.layers.map((layer) => layer.name));
       for (let i = 0; i < FLOW_LAYER_NAMES.length; i++) {
@@ -499,7 +512,7 @@ export class ManyAgentRoutedEdge extends BaseEdge {
       this.stopFlowAnimations();
       return;
     }
-    if (this.flowAnims.length > 0 && this.flowAnimKey === key) {
+    if (this.flowAnims && this.flowAnims.length > 0 && this.flowAnimKey === key) {
       return;
     }
     this.stopFlowAnimations();

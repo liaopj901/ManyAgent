@@ -192,6 +192,7 @@ export interface GraphEdge {
  */
 export interface GraphPatch {
   reset?: boolean
+  baselineReady?: boolean
   sourceId: string
   replay: boolean
   emptyTitle: string

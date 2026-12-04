@@ -115,6 +115,7 @@ export function createSampleHost(options: SampleHostOptions = {}): SampleHostInt
     const s = scene()
     return {
       reset, sourceId: state.sourceId, replay: state.replay.active,
+      baselineReady: true,
       emptyTitle: s.jobs.length === 0 ? (state.sourceId === 'sample-empty' ? '等待派单记录' : '还没有对话') : '等待派单记录',
       emptyHint: s.jobs.length === 0 ? (state.sourceId === 'sample-empty' ? '点击「新建派单」开始协作' : '点击左侧「＋ 目录」导入派单记录') : '点击「新建派单」开始协作',
       upsertNodes: s.nodes, upsertEdges: s.edges,

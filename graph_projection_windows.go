@@ -98,44 +98,47 @@ type graphEdgeRecord struct {
 }
 
 type graphPatchPayload struct {
-	Reset        bool              `json:"reset,omitempty"`
-	SourceID     string            `json:"sourceId"`
-	Replay       bool              `json:"replay"`
-	EmptyTitle   string            `json:"emptyTitle"`
-	EmptyHint    string            `json:"emptyHint"`
-	UpsertNodes  []graphNodeRecord `json:"upsertNodes,omitempty"`
-	RemoveNodes  []string          `json:"removeNodes,omitempty"`
-	UpsertEdges  []graphEdgeRecord `json:"upsertEdges,omitempty"`
-	RemoveEdges  []string          `json:"removeEdges,omitempty"`
-	SelectedNode string            `json:"selectedNode"`
-	SelectedEdge string            `json:"selectedEdge"`
-	Animating    bool              `json:"animating"`
-	OpenScene    bool              `json:"openScene,omitempty"`
+	Reset         bool              `json:"reset,omitempty"`
+	BaselineReady bool              `json:"baselineReady"` // 当前来源已成功扫描，包括空场景。
+	SourceID      string            `json:"sourceId"`
+	Replay        bool              `json:"replay"`
+	EmptyTitle    string            `json:"emptyTitle"`
+	EmptyHint     string            `json:"emptyHint"`
+	UpsertNodes   []graphNodeRecord `json:"upsertNodes,omitempty"`
+	RemoveNodes   []string          `json:"removeNodes,omitempty"`
+	UpsertEdges   []graphEdgeRecord `json:"upsertEdges,omitempty"`
+	RemoveEdges   []string          `json:"removeEdges,omitempty"`
+	SelectedNode  string            `json:"selectedNode"`
+	SelectedEdge  string            `json:"selectedEdge"`
+	Animating     bool              `json:"animating"`
+	OpenScene     bool              `json:"openScene,omitempty"`
 }
 
 type graphProjectionInput struct {
-	SourceID  string
-	Scene     Scene
-	Replay    bool
-	Animating bool
-	Selected  string
-	Edge      *Edge
+	SourceID      string
+	Scene         Scene
+	Replay        bool
+	Animating     bool
+	BaselineReady bool
+	Selected      string
+	Edge          *Edge
 }
 
 // graphProjector 将 Go Scene 稳定 ID 与坐标增量投影为 G6 图数据补丁。
 type graphProjector struct {
-	initialized  bool
-	sourceID     string
-	replay       bool
-	animating    bool
-	selectedNode string
-	selectedEdge string
-	emptyTitle   string
-	emptyHint    string
-	opened       bool
-	nodes        map[string]graphNodeRecord
-	edges        map[string]graphEdgeRecord
-	edgeLookup   map[string]Edge
+	initialized   bool
+	sourceID      string
+	replay        bool
+	animating     bool
+	baselineReady bool
+	selectedNode  string
+	selectedEdge  string
+	emptyTitle    string
+	emptyHint     string
+	opened        bool
+	nodes         map[string]graphNodeRecord
+	edges         map[string]graphEdgeRecord
+	edgeLookup    map[string]Edge
 }
 
 func (p *graphProjector) edgeByID(id string) (Edge, bool) {
@@ -373,6 +376,7 @@ func (p *graphProjector) diff(in graphProjectionInput) (graphPatchPayload, bool)
 	metaChanged := sourceChanged ||
 		p.replay != in.Replay ||
 		p.animating != in.Animating ||
+		p.baselineReady != in.BaselineReady ||
 		p.selectedNode != selectedNode ||
 		p.selectedEdge != selectedEdgeID ||
 		p.emptyTitle != emptyTitle ||
@@ -385,6 +389,7 @@ func (p *graphProjector) diff(in graphProjectionInput) (graphPatchPayload, bool)
 	p.sourceID = in.SourceID
 	p.replay = in.Replay
 	p.animating = in.Animating
+	p.baselineReady = in.BaselineReady
 	p.selectedNode = selectedNode
 	p.selectedEdge = selectedEdgeID
 	p.emptyTitle = emptyTitle
@@ -409,7 +414,8 @@ func (p *graphProjector) diff(in graphProjectionInput) (graphPatchPayload, bool)
 		RemoveEdges:  removeEdges,
 		SelectedNode: selectedNode,
 		SelectedEdge: selectedEdgeID,
-		Animating:    in.Animating,
+		Animating:     in.Animating,
+		BaselineReady: in.BaselineReady,
 		OpenScene:    openScene,
 	}, true
 }

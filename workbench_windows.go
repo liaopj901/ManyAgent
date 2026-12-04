@@ -22,6 +22,7 @@ type workbench struct {
 	edge            *Edge           // 选中的交互。
 	playing, replay bool            // 回放播放状态与模式。
 	frame           int             // 当前回放位置。
+	loaded          bool            // 当前来源至少成功扫描过一次，包括空场景。
 	warnings        string          // 当前数据源的异常信息。
 	warningsList    []string        // 同上，未拼接的原列表；供整窗界面逐条展示。
 }
@@ -78,6 +79,7 @@ func (w *workbench) resetSource(s Source) bool {
 	w.warningsList = nil
 	w.replay = false
 	w.playing = false
+	w.loaded = false
 	return true
 }
 

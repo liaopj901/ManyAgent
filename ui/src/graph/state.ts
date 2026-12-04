@@ -260,6 +260,7 @@ export class GraphStore {
   readonly edgeMap = new Map<string, GraphEdgeRecord>();
   /** 仅针对实时增量新增任务或终态跃迁生成的一次性反馈令牌。 */
   readonly activeFeedbacks = new Map<string, NodeFeedbackEvent>();
+  /** Set after the host finishes its first source scan, even when the result is empty. */
   private sourceBaselineReady = false;
   private feedbackSeq = 0;
 
@@ -559,7 +560,7 @@ export class GraphStore {
     const canDetectLiveFeedback =
       !isReset &&
       !sourceChanged &&
-      !Boolean(patch.openScene) &&
+      (!Boolean(patch.openScene) || hadBaseline) &&
       hadBaseline &&
       !wasReplay &&
       !this.replay &&
@@ -593,7 +594,10 @@ export class GraphStore {
       }
     }
 
-    if (this.nodeMap.size > 0) {
+    if (typeof patch.baselineReady === 'boolean') {
+      this.sourceBaselineReady = patch.baselineReady;
+    } else if (this.nodeMap.size > 0) {
+      // Older bridges do not send baselineReady, so a populated snapshot remains a safe fallback.
       this.sourceBaselineReady = true;
     }
 

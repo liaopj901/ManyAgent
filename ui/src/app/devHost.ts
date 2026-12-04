@@ -361,6 +361,7 @@ function patchFor(scene: Scene, state: DemoState, reset: boolean): GraphPatch {
     scene.nodes.some((node) => node.active) && (!state.replay.active || state.replay.playing)
   return {
     reset,
+    baselineReady: true,
     sourceId: state.current,
     replay: state.replay.active,
     emptyTitle: state.current === '' ? '还没有对话' : '等待派单记录',

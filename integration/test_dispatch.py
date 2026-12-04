@@ -12,6 +12,21 @@ import dispatch
 
 
 class DispatchTests(unittest.TestCase):
+    def test_deepseek_uses_explicit_bin_override(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            binary = Path(tmp) / "dsh.cmd"
+            binary.write_text("", encoding="utf-8")
+            with patch.dict(clients.os.environ, {
+                    "TEAM_DSH_BIN": str(binary), "TEAM_DEEPSEEK_BIN": ""}):
+                self.assertEqual(clients.entry("deepseek"), [str(binary)])
+
+    def test_missing_deepseek_reports_portable_configuration(self):
+        with patch.dict(clients.os.environ, {
+                "TEAM_DSH_BIN": "", "TEAM_DEEPSEEK_BIN": ""}), patch.object(
+                clients.shutil, "which", return_value=None):
+            with self.assertRaisesRegex(ValueError, "PATH 或设置 TEAM_DSH_BIN"):
+                clients.entry("deepseek")
+
     def test_origin_precedence(self):
         with tempfile.TemporaryDirectory() as tmp:
             origin = Path(tmp)

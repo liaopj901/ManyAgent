@@ -155,6 +155,7 @@ const collapsedCheck: Checker = (v) => isObject(v) && Object.values(v).every(isB
 
 export const graphPatchCheck: Checker = shape({
   reset: optional(isBool),
+  baselineReady: optional(isBool),
   sourceId: isString,
   replay: isBool,
   emptyTitle: isString,

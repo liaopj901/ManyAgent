@@ -32,6 +32,18 @@
 python -B integration/install_skill.py
 ```
 
+DeepSeek Harness 的派工入口需要能被系统发现。把 `dsh` 所在目录加入 `PATH`，或者在每台机器上设置 `TEAM_DSH_BIN` 指向实际入口文件。派工器不会依赖其他机器的安装路径。旧配置中的 `TEAM_DEEPSEEK_BIN` 仍然受支持。
+
+```powershell
+# 当前 PowerShell 会话
+$env:TEAM_DSH_BIN = 'C:\Tools\dsh\dsh.cmd'
+
+# 持久保存到当前用户环境变量
+[Environment]::SetEnvironmentVariable('TEAM_DSH_BIN', 'C:\Tools\dsh\dsh.cmd', 'User')
+```
+
+`DSH_HOME` 只用于定位 dsh 的配置、凭据和会话目录。它与 `TEAM_DSH_BIN` 分别负责配置目录和可执行文件路径。
+
 项目副本已接入观测模块。如果机器上已有较早安装的派工器，可以单独更新其观测模块。
 
 ```powershell

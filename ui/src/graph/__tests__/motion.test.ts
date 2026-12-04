@@ -35,6 +35,59 @@ function makeJobNode(overrides: Partial<GraphNodeRecord> & { id: string }): Grap
 }
 
 describe('topology motion: edge data flow, node spinner/breathing, and one-shot feedback', () => {
+  it('plays the first live task arrival after an empty source has completed its baseline scan', () => {
+    const store = new GraphStore();
+
+    store.applyPatch(
+      {
+        seq: 1,
+        reset: true,
+        sourceId: 'src-empty',
+        replay: false,
+        upsertNodes: [],
+        upsertEdges: [],
+        animating: false,
+        baselineReady: false,
+      },
+      1,
+      DEFAULT_GRAPH_THEME
+    );
+
+    const emptyScan = store.applyPatch(
+      {
+        seq: 2,
+        reset: false,
+        sourceId: 'src-empty',
+        replay: false,
+        upsertNodes: [],
+        upsertEdges: [],
+        animating: false,
+        baselineReady: true,
+      },
+      1,
+      DEFAULT_GRAPH_THEME
+    )!;
+    expect(emptyScan.fullNodes).toHaveLength(0);
+
+    const arrival = store.applyPatch(
+      {
+        seq: 3,
+        reset: false,
+        sourceId: 'src-empty',
+        replay: false,
+        upsertNodes: [makeJobNode({ id: 'job/first-live', runState: 'running', active: true })],
+        upsertEdges: [],
+        animating: true,
+        baselineReady: true,
+        openScene: true,
+      },
+      1,
+      DEFAULT_GRAPH_THEME
+    )!;
+
+    expect(arrival.addNodes[0].data.feedback?.kind).toBe('job-added');
+  });
+
   it('computes layered comet edge flow plans for live, stopping, replay, dimmed, overview, and paused states', () => {
     const liveSpec = resolveMotionSpec(undefined, 'running', false);
     const stopSpec = resolveMotionSpec(undefined, 'stopping', false);

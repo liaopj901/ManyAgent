@@ -28,22 +28,29 @@ def entry(name):
     """优先用已安装的原生入口，保留机器迁移时的路径覆盖。"""
     if name not in NAMES:
         raise ValueError(f"未配置客户端 {name}")
-    override = os.getenv(f"TEAM_{name.upper()}_BIN")
+    if name == "deepseek":
+        # 新变量名更贴近 dsh 命令；保留旧变量，避免已有机器失效。
+        override = os.getenv("TEAM_DSH_BIN") or os.getenv("TEAM_DEEPSEEK_BIN")
+        hint = "TEAM_DSH_BIN 或 TEAM_DEEPSEEK_BIN"
+    else:
+        override = os.getenv(f"TEAM_{name.upper()}_BIN")
+        hint = f"TEAM_{name.upper()}_BIN"
     if override:
         path = Path(override)
     else:
         path = default_entry(name)
     if not path or not path.is_file():
-        raise ValueError(f"找不到 {name}，请设置 TEAM_{name.upper()}_BIN")
+        raise ValueError(
+            f"找不到 {name}，请将它加入 PATH 或设置 {hint}"
+        )
     if path.suffix.lower() in {".mjs", ".js"}:
         return [shutil.which("node") or "node", str(path)]
     return [str(path)]
 
 
 def default_entry(name):
-    if name == "deepseek":
-        return Path(shutil.which("dsh") or r"D:\dsh\install\resources\runtime\cli\bin\dsh.cmd")
-    found = shutil.which(name)
+    executable = "dsh" if name == "deepseek" else name
+    found = shutil.which(executable)
     if not found:
         return None
     path = Path(found)

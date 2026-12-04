@@ -112,6 +112,8 @@ export interface GraphEdgeRecord {
 export interface GraphPatch {
   /** Optional monotonic sequence number from host/bridge for strict ordering. */
   seq?: number;
+  /** The host completed its first successful source scan, including an empty result. */
+  baselineReady?: boolean;
   /** Optional workflow switch generation from host/bridge. */
   generation?: number;
   reset?: boolean;

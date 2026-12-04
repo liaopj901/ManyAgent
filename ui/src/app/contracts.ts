@@ -141,6 +141,8 @@ export interface GraphEdge {
 /** Go 每轮先发一次完整快照（reset），随后按序发增量。 */
 export interface GraphPatch {
   reset?: boolean
+  /** Whether the host completed its first successful scan for this source, even when empty. */
+  baselineReady?: boolean
   sourceId: string
   replay: boolean
   emptyTitle: string
