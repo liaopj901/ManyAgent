@@ -403,19 +403,19 @@ func (p *graphProjector) diff(in graphProjectionInput) (graphPatchPayload, bool)
 	}
 
 	return graphPatchPayload{
-		Reset:        sourceChanged,
-		SourceID:     in.SourceID,
-		Replay:       in.Replay,
-		EmptyTitle:   emptyTitle,
-		EmptyHint:    emptyHint,
-		UpsertNodes:  upsertNodes,
-		RemoveNodes:  removeNodes,
-		UpsertEdges:  upsertEdges,
-		RemoveEdges:  removeEdges,
-		SelectedNode: selectedNode,
-		SelectedEdge: selectedEdgeID,
+		Reset:         sourceChanged,
+		SourceID:      in.SourceID,
+		Replay:        in.Replay,
+		EmptyTitle:    emptyTitle,
+		EmptyHint:     emptyHint,
+		UpsertNodes:   upsertNodes,
+		RemoveNodes:   removeNodes,
+		UpsertEdges:   upsertEdges,
+		RemoveEdges:   removeEdges,
+		SelectedNode:  selectedNode,
+		SelectedEdge:  selectedEdgeID,
 		Animating:     in.Animating,
 		BaselineReady: in.BaselineReady,
-		OpenScene:    openScene,
+		OpenScene:     openScene,
 	}, true
 }
