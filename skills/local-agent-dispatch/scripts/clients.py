@@ -48,11 +48,134 @@ def entry(name):
     return [str(path)]
 
 
+def find_windows_dsh():
+    """在 Windows 卸载注册表中查找已安装的 DeepSeek Harness CLI。"""
+    if os.name != "nt":
+        return None
+    import winreg
+    subkeys = (
+        r"Software\Microsoft\Windows\CurrentVersion\Uninstall",
+        r"Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall",
+    )
+    for hive in (winreg.HKEY_CURRENT_USER, winreg.HKEY_LOCAL_MACHINE):
+        for subkey in subkeys:
+            try:
+                with winreg.OpenKey(hive, subkey) as root:
+                    count = winreg.QueryInfoKey(root)[0]
+                    for i in range(count):
+                        try:
+                            name = winreg.EnumKey(root, i)
+                            with winreg.OpenKey(root, name) as item:
+                                display, _ = winreg.QueryValueEx(item, "DisplayName")
+                                if "deepseek harness" not in str(display).casefold():
+                                    continue
+                                location, _ = winreg.QueryValueEx(item, "InstallLocation")
+                                candidate = Path(str(location)) / "resources/runtime/cli/bin/dsh.cmd"
+                                if candidate.is_file():
+                                    return candidate
+                        except OSError:
+                            continue
+            except OSError:
+                continue
+    return None
+
+
+def find_git_bash(env):
+    """在 Windows 下为 Claude Code 解析可用的 Git Bash，避免宿主覆盖 PATH 后 Bash 工具被静默移除。"""
+    if os.name != "nt":
+        return None
+    candidates = []
+    git_exe = shutil.which("git", path=env.get("PATH"))
+    if git_exe:
+        git_path = Path(git_exe)
+        candidates.extend([
+            git_path.parent.parent / "bin/bash.exe",
+            git_path.parent.parent / "usr/bin/bash.exe",
+            git_path.parent / "bash.exe",
+        ])
+    codebuddy_bash = env.get("CODEBUDDY_CODE_GIT_BASH_PATH")
+    if codebuddy_bash:
+        candidates.append(Path(codebuddy_bash))
+    for base_key, rel in (
+        ("ProgramFiles", "Git/bin/bash.exe"),
+        ("ProgramFiles(x86)", "Git/bin/bash.exe"),
+        ("LOCALAPPDATA", "Programs/Git/bin/bash.exe"),
+    ):
+        base = env.get(base_key)
+        if base:
+            candidates.append(Path(base) / rel)
+    for candidate in candidates:
+        if candidate.is_file():
+            return candidate
+    return None
+
+
+def find_windows_binary(name):
+    """在 Windows 默认安装位置或卸载注册表中查找不在裁剪后 PATH 内的客户端入口。"""
+    if os.name != "nt":
+        return None
+    if name == "deepseek":
+        return find_windows_dsh()
+    local_app_data = os.getenv("LOCALAPPDATA")
+    home = Path.home()
+    if name == "agy":
+        if local_app_data:
+            candidate = Path(local_app_data) / "agy/bin/agy.exe"
+            if candidate.is_file():
+                return candidate
+        return None
+    if name == "claude":
+        for candidate in (home / ".local/bin/claude.exe", home / ".claude/bin/claude.exe"):
+            if candidate.is_file():
+                return candidate
+        return None
+    if name == "codex":
+        if local_app_data:
+            bin_root = Path(local_app_data) / "OpenAI/Codex/bin"
+            if bin_root.is_dir():
+                matches = sorted(
+                    bin_root.glob("*/codex.exe"),
+                    key=lambda p: p.stat().st_mtime,
+                    reverse=True,
+                )
+                if matches:
+                    return matches[0]
+        return None
+    return None
+
+
+def ensure_windows_path(env):
+    """补全 Windows 系统终端目录，避免宿主覆盖 PATH 后 agy/dsh/cc/codex 找不到 pwsh 或 powershell。"""
+    if os.name != "nt":
+        return
+    current = env.get("PATH", "")
+    existing = {os.path.normcase(os.path.normpath(p)) for p in current.split(os.pathsep) if p}
+    extras = []
+    program_files = env.get("ProgramFiles")
+    system_root = env.get("SystemRoot") or r"C:\Windows"
+    candidates = []
+    if program_files:
+        candidates.append(Path(program_files) / "PowerShell/7")
+    candidates.extend([
+        Path(system_root) / "System32/WindowsPowerShell/v1.0",
+        Path(system_root) / "System32",
+    ])
+    for directory in candidates:
+        if not directory.is_dir():
+            continue
+        key = os.path.normcase(os.path.normpath(str(directory)))
+        if key not in existing:
+            extras.append(str(directory))
+            existing.add(key)
+    if extras:
+        env["PATH"] = (current + os.pathsep if current else "") + os.pathsep.join(extras)
+
+
 def default_entry(name):
     executable = "dsh" if name == "deepseek" else name
     found = shutil.which(executable)
     if not found:
-        return None
+        return find_windows_binary(name)
     path = Path(found)
     # npm 的 cmd 转发器会重新解析参数，原生二进制能正确保留空的 --tools 参数。
     if name == "claude" and path.suffix.lower() == ".cmd":
@@ -142,6 +265,7 @@ def invoke(name, prompt, timeout, tmp, workspace, edit, cancel):
     # timeout 是兼容旧调用（旧派工脚本、旧 observer 钩子、既有测试）的保留参数；
     # 任务没有执行时长上限，任何客户端都不再根据它构造墙钟截止。
     env = os.environ.copy()
+    ensure_windows_path(env)
     cmd = entry(name)
     final = tmp / "codex-last.txt"
     if name == "agy":
@@ -156,13 +280,29 @@ def invoke(name, prompt, timeout, tmp, workspace, edit, cancel):
                 "--dangerously-skip-permissions"]
         prompt = json.dumps({"event": "user", "message": {"content": prompt}})
     elif name == "codex":
+        # Windows 下 workspace-write 会启用独立沙盒账号/受限令牌，导致写出的文件对宿主进程报
+        # Permission denied、断网且无法在嵌套沙盒宿主中执行；授权修改任务改用 danger-full-access，
+        # 只读任务仍保持 read-only。
+        sandbox = ("danger-full-access" if os.name == "nt" else "workspace-write") if edit else "read-only"
         cmd += ["-a", "never", "exec", "--skip-git-repo-check", "--ephemeral", "-s",
-                "workspace-write" if edit else "read-only", "-o", str(final), "-"]
+                sandbox, "-o", str(final), "-"]
     elif name == "deepseek":
-        cmd += ["headless", *dsh_options(tmp), "--permission-mode",
-                "workspace-write" if edit else "read-only", "--approval-policy", "never", "-"]
+        # Windows 下 workspace-write 会启用 windows-acl 受限令牌沙盒，导致 pwsh.exe
+        # 在 DLL 初始化阶段崩溃（0xC0000142）或在嵌套沙盒宿主（如 WorkBuddy）中报 exit 5；
+        # 授权修改任务改用 danger-full-access，与 agy/cc 的免审批无嵌套沙盒策略对齐，只读任务仍保持 read-only。
+        mode = ("danger-full-access" if os.name == "nt" else "workspace-write") if edit else "read-only"
+        cmd += ["headless", *dsh_options(tmp), "--permission-mode", mode, "--approval-policy", "never", "-"]
     else:
-        tools = "Read,Glob,Grep,Edit,Write,Bash" if edit else "Read,Glob,Grep"
+        if edit:
+            # Windows 下宿主（如 WorkBuddy 沙盒）覆盖 PATH 后 Claude 可能找不到 git.exe 而静默移除 Bash；
+            # 补设 CLAUDE_CODE_GIT_BASH_PATH 并同时放行 PowerShell，确保授权修改任务始终有可用终端。
+            tools = "Read,Glob,Grep,Edit,Write,Bash,PowerShell" if os.name == "nt" else "Read,Glob,Grep,Edit,Write,Bash"
+            if os.name == "nt" and not env.get("CLAUDE_CODE_GIT_BASH_PATH"):
+                bash = find_git_bash(env)
+                if bash:
+                    env["CLAUDE_CODE_GIT_BASH_PATH"] = str(bash)
+        else:
+            tools = "Read,Glob,Grep"
         cmd += ["-p", "--tools", tools, "--strict-mcp-config", "--no-session-persistence",
                 "--output-format", "json", "--dangerously-skip-permissions"]
     from manyagent_observer import observed_execute

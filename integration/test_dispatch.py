@@ -23,9 +23,20 @@ class DispatchTests(unittest.TestCase):
     def test_missing_deepseek_reports_portable_configuration(self):
         with patch.dict(clients.os.environ, {
                 "TEAM_DSH_BIN": "", "TEAM_DEEPSEEK_BIN": ""}), patch.object(
-                clients.shutil, "which", return_value=None):
+                clients.shutil, "which", return_value=None), patch.object(
+                clients, "find_windows_dsh", return_value=None):
             with self.assertRaisesRegex(ValueError, "PATH 或设置 TEAM_DSH_BIN"):
                 clients.entry("deepseek")
+
+    def test_deepseek_falls_back_to_windows_registry_lookup(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            binary = Path(tmp) / "dsh.cmd"
+            binary.write_text("", encoding="utf-8")
+            with patch.dict(clients.os.environ, {
+                    "TEAM_DSH_BIN": "", "TEAM_DEEPSEEK_BIN": ""}), patch.object(
+                    clients.shutil, "which", return_value=None), patch.object(
+                    clients, "find_windows_dsh", return_value=binary):
+                self.assertEqual(clients.entry("deepseek"), [str(binary)])
 
     def test_origin_precedence(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -38,16 +49,77 @@ class DispatchTests(unittest.TestCase):
 
     def test_client_permissions(self):
         # 同时核对审批开关和工具范围，避免只读审查因跳过审批而拿到写工具。
+        claude_write = ("Read,Glob,Grep,Edit,Write,Bash,PowerShell"
+                        if clients.os.name == "nt" else "Read,Glob,Grep,Edit,Write,Bash")
+        win_write = "danger-full-access" if clients.os.name == "nt" else "workspace-write"
         cases = {
             "agy": (["--dangerously-skip-permissions"], "--mode", "plan", "accept-edits"),
-            "claude": (["--dangerously-skip-permissions"], "--tools", "Read,Glob,Grep", "Read,Glob,Grep,Edit,Write,Bash"),
-            "deepseek": (["--approval-policy", "never"], "--permission-mode", "read-only", "workspace-write"),
-            "codex": (["-a", "never", "exec"], "-s", "read-only", "workspace-write"),
+            "claude": (["--dangerously-skip-permissions"], "--tools", "Read,Glob,Grep", claude_write),
+            "deepseek": (["--approval-policy", "never"], "--permission-mode", "read-only", win_write),
+            "codex": (["-a", "never", "exec"], "-s", "read-only", win_write),
         }
         with tempfile.TemporaryDirectory() as tmp, patch.object(clients, "dsh_options", return_value=[]):
             for agent, (expected, flag, read, write) in cases.items():
                 for edit, scope in ((False, read), (True, write)):
                     self.assert_command(agent, edit, Path(tmp), expected, flag, scope)
+
+    def test_windows_path_restores_powershell_directories_when_stripped(self):
+        if clients.os.name != "nt":
+            self.skipTest("Windows-only PATH restoration")
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            ps7 = root / "ProgramFiles/PowerShell/7"
+            winps = root / "Windows/System32/WindowsPowerShell/v1.0"
+            sys32 = root / "Windows/System32"
+            for d in (ps7, winps, sys32):
+                d.mkdir(parents=True, exist_ok=True)
+            env = {
+                "PATH": str(root / "PortableGit/bin"),
+                "ProgramFiles": str(root / "ProgramFiles"),
+                "SystemRoot": str(root / "Windows"),
+            }
+            clients.ensure_windows_path(env)
+            entries = env["PATH"].split(clients.os.pathsep)
+            self.assertEqual(entries[0], str(root / "PortableGit/bin"))
+            for expected in (str(ps7), str(winps), str(sys32)):
+                self.assertIn(expected, entries)
+
+    def test_windows_binary_fallbacks_find_agy_and_codex(self):
+        if clients.os.name != "nt":
+            self.skipTest("Windows-only binary discovery")
+        with tempfile.TemporaryDirectory() as tmp:
+            local = Path(tmp)
+            agy_exe = local / "agy/bin/agy.exe"
+            agy_exe.parent.mkdir(parents=True)
+            agy_exe.write_text("", encoding="utf-8")
+            codex_exe = local / "OpenAI/Codex/bin/v2/codex.exe"
+            codex_exe.parent.mkdir(parents=True)
+            codex_exe.write_text("", encoding="utf-8")
+            with patch.dict(clients.os.environ, {
+                    "LOCALAPPDATA": str(local), "TEAM_AGY_BIN": "", "TEAM_CODEX_BIN": ""}), \
+                    patch.object(clients.shutil, "which", return_value=None):
+                self.assertEqual(clients.entry("agy"), [str(agy_exe)])
+                self.assertEqual(clients.entry("codex"), [str(codex_exe)])
+
+    def test_claude_windows_sets_git_bash_from_codebuddy_fallback(self):
+        if clients.os.name != "nt":
+            self.skipTest("Windows-only Git Bash resolution")
+        with tempfile.TemporaryDirectory() as tmp:
+            fake_bash = Path(tmp) / "bash.exe"
+            fake_bash.write_text("", encoding="utf-8")
+            env_patch = {
+                "CLAUDE_CODE_GIT_BASH_PATH": "",
+                "CODEBUDDY_CODE_GIT_BASH_PATH": str(fake_bash),
+                "PATH": tmp,
+            }
+            with patch.dict(clients.os.environ, env_patch, clear=False), \
+                    patch.object(clients.shutil, "which", return_value=None), \
+                    patch.object(clients, "entry", return_value=["claude"]), \
+                    patch("manyagent_observer.observed_execute", return_value=(1, "", "test stop")) as run:
+                with self.assertRaisesRegex(ValueError, "test stop"):
+                    clients.invoke("claude", "task", 20, Path(tmp), Path(tmp), True, None)
+            called_env = run.call_args.args[5]
+            self.assertEqual(called_env.get("CLAUDE_CODE_GIT_BASH_PATH"), str(fake_bash))
 
     def assert_command(self, agent, edit, tmp, expected, flag, scope):
         with self.subTest(agent=agent, edit=edit):

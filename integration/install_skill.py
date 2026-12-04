@@ -11,12 +11,16 @@ SOURCE = Path(__file__).resolve().parents[1] / "skills" / SKILL
 
 def skill_roots():
     home = Path.home()
-    return {
+    roots = {
         "Codex / ManyAgent": Path(os.getenv("CODEX_HOME") or home / ".codex") / "skills",
         "Antigravity": home / ".gemini" / "config" / "skills",
         "Claude Code": Path(os.getenv("CLAUDE_CONFIG_DIR") or home / ".claude") / "skills",
         "DeepSeek Harness": Path(os.getenv("DSH_HOME") or home / ".dsh") / "skills",
     }
+    workbuddy = home / ".workbuddy"
+    if workbuddy.is_dir():
+        roots["WorkBuddy"] = workbuddy / "skills"
+    return roots
 
 
 def publish(src, dest):

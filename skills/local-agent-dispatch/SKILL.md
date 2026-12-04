@@ -27,11 +27,11 @@ description: 在 Antigravity（agy）、Codex、Claude Code（cc）或 DeepSeek 
 | 执行者 | 修改任务（`--edit`） | 只读任务 |
 | --- | --- | --- |
 | agy | `--dangerously-skip-permissions --mode accept-edits`，本次会话关闭终端沙盒 | `--dangerously-skip-permissions --mode plan`，本次会话关闭终端沙盒 |
-| cc | `--dangerously-skip-permissions`，可用 Bash 验证 | 同一免审批参数，工具仅开放 Read、Glob、Grep |
-| Codex | `-a never`，工作区可写 | `-a never`，只读沙箱 |
-| dsh | `--approval-policy never`，工作区可写 | 同一审批策略，只读权限 |
+| cc | `--dangerously-skip-permissions`，可用 Bash 验证（Windows 同时放行 PowerShell 并自动补全 Git Bash 路径） | 同一免审批参数，工具仅开放 Read、Glob、Grep |
+| Codex | `-a never`（Windows 用 `-s danger-full-access` 绕开独立沙盒账号导致的文件 ACL/断网问题，其他平台用 `workspace-write`） | `-a never`，只读沙箱（`read-only`） |
+| dsh | `--approval-policy never`（Windows 用 `danger-full-access` 绕开受限令牌沙盒，其他平台用 `workspace-write`） | 同一审批策略，只读权限（`read-only`） |
 
-旧命令中的 `--approval auto` 和 `--approval skip` 都按免审批执行。读写范围由 `--edit` 决定。若操作仍被拒绝，核对客户端原始错误、系统权限和任务范围；缺少业务决定时按下节交回主 agent。
+在 Windows 上，派工器还会自动补齐缺失的 PowerShell / System32 终端目录到子进程 `PATH`，并在 `PATH` 被外部宿主（如 WorkBuddy 沙盒）裁剪时按标准安装位置/卸载注册表回退查找客户端入口。旧命令中的 `--approval auto` 和 `--approval skip` 都按免审批执行。读写范围由 `--edit` 决定。若操作仍被拒绝，核对客户端原始错误、系统权限和任务范围；缺少业务决定时按下节交回主 agent。
 
 ## 子任务提问与续办
 
