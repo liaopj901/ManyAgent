@@ -540,3 +540,93 @@ func TestHostReplayHidesFutureAndShowsNewReceiptsAfterExit(t *testing.T) {
 		t.Fatal("不在回放中时退出应当成功")
 	}
 }
+
+func TestHostAnimatingTracksLiveReplaySystemAndWindowVisibility(t *testing.T) {
+	base := time.Date(2026, 12, 3, 9, 0, 0, 0, time.Local)
+	h, sink, _ := testHost(t, sampleWorkflow(base)...)
+	sysAnim := true
+	visible := true
+	h.animationsEnabled = func() bool { return sysAnim }
+	h.windowVisible = func() bool { return visible }
+
+	rescan(t, h)
+	sink.envelopes = nil
+	if !h.send("host.initialize", map[string]string{"reason": "initial"}) {
+		t.Fatal("初始化命令被拒绝")
+	}
+	snap := dataOf[bridgeSnapshot](sink, t)
+	if !snap.Graph.Animating {
+		t.Fatal("实时存在运行中任务且窗口可见、系统动画开启时，初始快照应为 animating=true")
+	}
+
+	// 窗口最小化时 syncMotion 应及时发出仅刷新 animating=false 的补丁。
+	sink.envelopes = nil
+	visible = false
+	h.syncMotion()
+	if patch := lastOf[graphPatchPayload](sink, t, kindGraph); patch.Animating {
+		t.Fatalf("窗口隐藏后应关闭 animating：%+v", patch)
+	}
+
+	// 恢复可见后立即重新开启 animating=true。
+	sink.envelopes = nil
+	visible = true
+	h.syncMotion()
+	if patch := lastOf[graphPatchPayload](sink, t, kindGraph); !patch.Animating {
+		t.Fatalf("窗口恢复后应重新开启 animating：%+v", patch)
+	}
+
+	// 关闭系统动画效果后应切换为静态标志。
+	sink.envelopes = nil
+	sysAnim = false
+	h.syncMotion()
+	if patch := lastOf[graphPatchPayload](sink, t, kindGraph); patch.Animating {
+		t.Fatalf("系统减少动态效果时应关闭 animating：%+v", patch)
+	}
+	sink.envelopes = nil
+	sysAnim = true
+	h.syncMotion()
+	if patch := lastOf[graphPatchPayload](sink, t, kindGraph); !patch.Animating {
+		t.Fatalf("系统动画恢复后应开启 animating：%+v", patch)
+	}
+
+	// 进入回放自动播放第 1 帧（任务 a 刚派发、执行中）：应开启回放动效。
+	sink.envelopes = nil
+	h.send("replay.enter", nil)
+	if patch := lastOf[graphPatchPayload](sink, t, kindGraph); !patch.Replay || !patch.Animating {
+		t.Fatalf("正在播放且含活动节点的回放应开启 animating：%+v", patch)
+	}
+
+	// 暂停回放须推送 animating=false。
+	sink.envelopes = nil
+	h.send("replay.pause", nil)
+	if patch := lastOf[graphPatchPayload](sink, t, kindGraph); patch.Animating {
+		t.Fatalf("暂停回放必须关闭 animating：%+v", patch)
+	}
+
+	// 恢复播放须推送 animating=true。
+	sink.envelopes = nil
+	h.send("replay.play", nil)
+	if patch := lastOf[graphPatchPayload](sink, t, kindGraph); !patch.Animating {
+		t.Fatalf("恢复回放播放必须开启 animating：%+v", patch)
+	}
+
+	// 跳帧自动暂停：animating 必须为 false。
+	sink.envelopes = nil
+	h.send("replay.seek", map[string]int{"frame": 1})
+	if patch := lastOf[graphPatchPayload](sink, t, kindGraph); patch.Animating {
+		t.Fatalf("回放跳帧停住时不应继续 animating：%+v", patch)
+	}
+
+	// 退回实时且所有任务交回后，animating 关闭。
+	h.send("replay.exit", nil)
+	done := sampleWorkflow(base)
+	done[1].Status.Status = "returned"
+	done[1].Status.Updated = base.Add(9 * time.Minute)
+	done[1].Result = "全部交回"
+	writeTestJob(t, h.wb.src.Path, done...)
+	sink.envelopes = nil
+	rescan(t, h)
+	if patch := lastOf[graphPatchPayload](sink, t, kindGraph); patch.Animating {
+		t.Fatalf("全部任务结束后应关闭 animating：%+v", patch)
+	}
+}

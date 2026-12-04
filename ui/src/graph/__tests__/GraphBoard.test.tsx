@@ -609,4 +609,118 @@ describe('GraphBoard component end-to-end lifecycle & interactions', () => {
 
     unmount();
   });
+
+  it('refreshes all active elements on global animating/visibility toggles and never steals focus or camera on one-shot feedback', async () => {
+    const ref = React.createRef<GraphBoardHandle>();
+    const selections: GraphSelection[] = [];
+
+    const { rerender, unmount } = render(
+      <GraphBoard
+        ref={ref}
+        sourceId="src-motion"
+        reducedMotion={false}
+        onSelect={(sel) => selections.push(sel)}
+      />
+    );
+    await flushMicrotasks();
+    const g = instances[0];
+
+    const single = buildSingleTaskScenario('src-motion');
+    act(() => {
+      ref.current!.applyPatch(single.initial);
+    });
+    await flushMicrotasks();
+    expect(ref.current!.getDiagnostics().animating).toBe(true);
+    expect(g.nodes.get('job/task-1')!.data.animating).toBe(true);
+    expect(g.edges.get(single.dispatchEdgeId)!.data.animating).toBe(true);
+
+    // 1. 仅切换全局 animating=false（无 upsertNodes/upsertEdges）：所有活跃节点与入边均须即时刷新
+    act(() => {
+      ref.current!.applyPatch({
+        seq: 2,
+        reset: false,
+        sourceId: 'src-motion',
+        replay: false,
+        animating: false,
+      });
+    });
+    await flushMicrotasks();
+    expect(ref.current!.getDiagnostics().animating).toBe(false);
+    expect(g.nodes.get('job/task-1')!.data.animating).toBe(false);
+    expect(g.edges.get(single.dispatchEdgeId)!.data.animating).toBe(false);
+
+    // 恢复全局 animating=true
+    act(() => {
+      ref.current!.applyPatch({
+        seq: 3,
+        reset: false,
+        sourceId: 'src-motion',
+        replay: false,
+        animating: true,
+      });
+    });
+    await flushMicrotasks();
+    expect(ref.current!.getDiagnostics().animating).toBe(true);
+    expect(g.nodes.get('job/task-1')!.data.animating).toBe(true);
+
+    // 2. 页面隐藏时立即停掉循环，恢复可见后按当前状态重绘
+    const hiddenDesc = Object.getOwnPropertyDescriptor(document, 'hidden');
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => true });
+    act(() => {
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    await flushMicrotasks();
+    expect(ref.current!.getDiagnostics().pageHidden).toBe(true);
+    expect(ref.current!.getDiagnostics().animating).toBe(false);
+    expect(g.nodes.get('job/task-1')!.data.animating).toBe(false);
+    expect(g.edges.get(single.dispatchEdgeId)!.data.animating).toBe(false);
+
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => false });
+    act(() => {
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    await flushMicrotasks();
+    expect(ref.current!.getDiagnostics().pageHidden).toBe(false);
+    expect(ref.current!.getDiagnostics().animating).toBe(true);
+    expect(g.nodes.get('job/task-1')!.data.animating).toBe(true);
+    if (hiddenDesc) {
+      Object.defineProperty(document, 'hidden', hiddenDesc);
+    } else {
+      delete (document as any).hidden;
+    }
+
+    // 3. 最后一个运行节点交回：触发 job-returned 反馈，但不抢焦点、不移动相机、不触发 onSelect
+    const beforeFinish = ref.current!.getDiagnostics();
+    act(() => {
+      ref.current!.applyPatch({
+        ...single.withReceipt,
+        seq: 4,
+        animating: false,
+      });
+    });
+    await flushMicrotasks();
+    const afterFinish = ref.current!.getDiagnostics();
+    expect(afterFinish.animating).toBe(false);
+    expect(afterFinish.selectedNode).toBe(beforeFinish.selectedNode);
+    expect(afterFinish.scale).toBeCloseTo(beforeFinish.scale, 6);
+    expect(afterFinish.viewX).toBeCloseTo(beforeFinish.viewX, 4);
+    expect(afterFinish.viewY).toBeCloseTo(beforeFinish.viewY, 4);
+    expect(selections).toHaveLength(0);
+    expect(g.nodes.get('job/task-1')!.data.feedback?.kind).toBe('job-returned');
+
+    // 4. 应用切换 reducedMotion=true：立即清除活跃动效与反馈
+    rerender(
+      <GraphBoard
+        ref={ref}
+        sourceId="src-motion"
+        reducedMotion={true}
+        onSelect={(sel) => selections.push(sel)}
+      />
+    );
+    await flushMicrotasks();
+    expect(ref.current!.getDiagnostics().reducedMotion).toBe(true);
+    expect(g.nodes.get('job/task-1')!.data.feedback).toBeNull();
+
+    unmount();
+  });
 });
