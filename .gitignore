@@ -1,0 +1,6 @@
+/.playwright-mcp/
+__pycache__/
+*.pyc
+*~
+/_probe.txt
+/_probe2.txt

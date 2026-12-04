@@ -1,0 +1,446 @@
+/* Agent 4 业务面板样式：基于 Agent 2 的 theme CSS 变量（--wa-*）扩展。 */
+
+.wa-detail-panel {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  background: var(--wa-surface, #ffffff);
+}
+
+.wa-detail-summary {
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--wa-line, #dbe4ea);
+  background: var(--wa-canvas, #f8fafc);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.wa-detail-header-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.wa-detail-heading {
+  min-width: 0;
+  flex: 1;
+}
+
+.wa-detail-name-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.wa-detail-subline {
+  color: var(--wa-muted, #64748b);
+  font-size: 11.5px;
+  line-height: 1.5;
+  word-break: break-word;
+}
+
+.wa-detail-kv {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 3px 8px;
+  font-size: 12px;
+  line-height: 1.55;
+  color: var(--wa-body, #334155);
+}
+
+.wa-detail-kv dt {
+  margin: 0;
+  color: var(--wa-muted, #64748b);
+  white-space: nowrap;
+}
+
+.wa-detail-kv dd {
+  margin: 0;
+  min-width: 0;
+  word-break: break-word;
+  overflow-wrap: anywhere;
+}
+
+.wa-detail-progress {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-top: 2px;
+}
+
+.wa-detail-progress-text {
+  color: var(--wa-accent, #12675a);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.45;
+}
+
+.wa-detail-materials {
+  margin-top: 2px;
+  padding: 6px 8px;
+  border: 1px solid var(--wa-line, #dbe4ea);
+  border-radius: 6px;
+  background: var(--wa-surface, #ffffff);
+  font-size: 11.5px;
+}
+
+.wa-detail-materials-title {
+  color: var(--wa-muted, #64748b);
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+
+.wa-detail-materials-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.wa-detail-materials-item {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--wa-body, #334155);
+}
+
+.wa-detail-materials-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wa-detail-materials-size {
+  flex: none;
+  color: var(--wa-muted, #64748b);
+  font-variant-numeric: tabular-nums;
+}
+
+.wa-detail-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding-top: 2px;
+}
+
+.wa-detail-content {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 12px 14px 16px;
+  background: var(--wa-surface, #ffffff);
+}
+
+.wa-detail-raw {
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--wa-line, #dbe4ea);
+  border-radius: 6px;
+  background: #fbfdfe;
+  color: #1e293b;
+  font-family: Consolas, 'Cascadia Mono', 'Courier New', monospace;
+  font-size: 12px;
+  line-height: 1.65;
+  white-space: pre-wrap;
+  word-break: break-word;
+  overflow-wrap: anywhere;
+}
+
+.wa-detail-empty {
+  color: var(--wa-muted, #64748b);
+  font-size: 12.5px;
+  padding: 20px 4px;
+}
+
+/* 安全 Markdown 样式 */
+.wa-md {
+  color: var(--wa-ink, #0f172a);
+  font-size: 13px;
+  line-height: 1.7;
+  word-break: break-word;
+  overflow-wrap: anywhere;
+}
+
+.wa-md-h {
+  margin: 12px 0 6px;
+  color: #194c97;
+  font-weight: 650;
+  line-height: 1.4;
+}
+
+.wa-md-h:first-child {
+  margin-top: 0;
+}
+
+.wa-md-h1 {
+  font-size: 16px;
+}
+
+.wa-md-h2 {
+  font-size: 14.5px;
+}
+
+.wa-md-h3 {
+  font-size: 13.5px;
+}
+
+.wa-md-p {
+  margin: 0 0 8px;
+}
+
+.wa-md-p:last-child {
+  margin-bottom: 0;
+}
+
+.wa-md-code {
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: #edf3f8;
+  color: #194c97;
+  font-family: Consolas, 'Cascadia Mono', monospace;
+  font-size: 12px;
+}
+
+.wa-md-pre {
+  margin: 8px 0;
+  padding: 10px 12px;
+  border: 1px solid var(--wa-line, #dbe4ea);
+  border-radius: 6px;
+  background: #f1f5f9;
+  overflow-x: auto;
+  font-family: Consolas, 'Cascadia Mono', monospace;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.wa-md-quote {
+  margin: 8px 0;
+  padding: 4px 0 4px 12px;
+  border-left: 3px solid var(--wa-line-strong, #c7d4de);
+  color: var(--wa-muted, #64748b);
+}
+
+.wa-md-list {
+  margin: 6px 0 10px;
+  padding-left: 20px;
+}
+
+.wa-md-li {
+  margin: 3px 0;
+}
+
+.wa-md-checkbox {
+  font-family: var(--wa-font, sans-serif);
+  color: var(--wa-accent, #12675a);
+}
+
+.wa-md-hr {
+  border: 0;
+  border-top: 1px solid var(--wa-line, #dbe4ea);
+  margin: 12px 0;
+}
+
+.wa-md-link {
+  color: #194c97;
+  text-decoration: underline;
+  text-decoration-style: dotted;
+  cursor: default;
+}
+
+.wa-md-image-placeholder {
+  display: inline-block;
+  padding: 0 6px;
+  border: 1px dashed var(--wa-line-strong, #c7d4de);
+  border-radius: 4px;
+  color: var(--wa-muted, #64748b);
+  font-size: 12px;
+}
+
+.wa-md-table-wrap {
+  margin: 8px 0;
+  overflow-x: auto;
+}
+
+.wa-md-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+.wa-md-table th,
+.wa-md-table td {
+  padding: 5px 8px;
+  border: 1px solid var(--wa-line, #dbe4ea);
+  text-align: left;
+  vertical-align: top;
+}
+
+.wa-md-table th {
+  background: var(--wa-canvas, #f8fafc);
+  color: #194c97;
+  font-weight: 650;
+}
+
+/* 事件时间线与单任务执行记录 */
+.wa-events-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.wa-events-scope {
+  color: var(--wa-muted, #64748b);
+  font-size: 12px;
+}
+
+.wa-events-filter-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.wa-events-table-wrap {
+  border: 1px solid var(--wa-line, #dbe4ea);
+  border-radius: 6px;
+  overflow: auto;
+  max-height: 280px;
+  background: var(--wa-surface, #ffffff);
+  outline: none;
+}
+
+.wa-events-table-wrap:focus-visible {
+  outline: 2px solid var(--wa-accent, #12675a);
+}
+
+.wa-events-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+  table-layout: fixed;
+}
+
+.wa-events-table th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--wa-canvas, #f8fafc);
+  color: var(--wa-muted, #64748b);
+  font-weight: 600;
+  text-align: left;
+  padding: 7px 10px;
+  border-bottom: 1px solid var(--wa-line, #dbe4ea);
+}
+
+.wa-events-table td {
+  padding: 6px 10px;
+  border-bottom: 1px solid #eef2f6;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wa-events-row {
+  cursor: pointer;
+}
+
+.wa-events-row:hover {
+  background: #f4f7f9;
+}
+
+.wa-events-row.is-selected {
+  background: var(--wa-accent-soft, #e6f4f0);
+}
+
+.wa-events-time {
+  color: var(--wa-muted, #64748b);
+  font-variant-numeric: tabular-nums;
+}
+
+.wa-events-stage {
+  font-weight: 600;
+}
+
+.wa-events-detail-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.wa-events-detail-meta {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--wa-ink, #0f172a);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wa-events-detail-box {
+  margin: 0;
+  padding: 10px 12px;
+  max-height: 180px;
+  overflow: auto;
+  border: 1px solid var(--wa-line, #dbe4ea);
+  border-radius: 6px;
+  background: #fbfdfe;
+  color: #1e293b;
+  font-family: Consolas, 'Cascadia Mono', monospace;
+  font-size: 12px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  word-break: break-word;
+  overflow-wrap: anywhere;
+}
+
+.wa-events-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 4px;
+}
+
+.wa-events-hint {
+  color: var(--wa-muted, #64748b);
+  font-size: 11.5px;
+}
+
+/* 回放条扩展 */
+.wa-replaybar-label {
+  max-width: 240px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--wa-muted, #64748b);
+  font-size: 11.5px;
+}
+
+/* 派单表单扩展 */
+.wa-dispatch-attachments {
+  max-height: 156px;
+  overflow: auto;
+  padding: 8px 10px;
+  border: 1px solid var(--wa-line, #dbe4ea);
+  border-radius: 6px;
+  background: var(--wa-canvas, #f8fafc);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.wa-dispatch-workspace-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
